@@ -1,0 +1,4 @@
+*
+!*.py
+!stations.zip
+!Dockerfile

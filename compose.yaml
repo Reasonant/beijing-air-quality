@@ -1,0 +1,18 @@
+services:
+  db:
+    image: couchdb:3.5.0
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?Set a local password in .env}
+    volumes:
+      - observations:/opt/couchdb/data
+
+  app:
+    build: .
+    environment:
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?Set a local password in .env}
+    depends_on:
+      - db
+
+volumes:
+  observations:
