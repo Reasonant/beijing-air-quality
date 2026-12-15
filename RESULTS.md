@@ -11,30 +11,20 @@ The planner's comparison covered 90 days at twelve stations. It returned 1,080 d
 | Twelve sites, 90 days | 1,080 | 135.02 | 134.25 | 140.93 | 2,000 |
 | Twelve sites, 48 months | 576 | 72.89 | 73.10 | 74.17 | 2,000 |
 
-Run `docker compose run --rm app python verify.py time` to repeat the experiment. The timer starts before getting the most recent publish date and finishes after getting the decoded response by Python. It doesn’t include containers startup and generating plots. Additionally, the first request is printed out individually. Calculation of the median and 95 percentile is done using 30 additional consecutive requests, sorted in ascending order. The 95 percentile is located on the 29th position.
+Run `docker compose run --rm app python verify.py time` to repeat the experiment. The timer starts before getting the most recent published date and finishes after Python decodes the response. It doesn’t include container startup or printing the results. Additionally, the first request is printed out individually. Calculation of the median and 95th percentile is done using 30 additional consecutive requests, sorted in ascending order. The 95th percentile is located in the 29th position.
 
-Each of four requests met the conditions set up locally as criteria of this assignment. It represents actions of one user who wants to make a point or refresh a chart. There are fewer rows in response from 48-month request compared to the 90-day request since the summary table is pre-loaded for each month in the database.
+Each of the four requests met the targets I set for this prototype. The test represents one user who wants to check a single reading or refresh a chart. There are fewer rows in the 48-month request than in the 90-day request since the database stores one monthly summary per station for each of the 48 months.
 
-Experiment was conducted on 14th December 2026 using AMD Ryzen 7 7700X CPU, Docker Desktop on Windows with Python 3.11 and CouchDB 3.5.0. This report cannot be used to estimate performance on another hardware or multiple simultaneous requests.
+The experiment was conducted on 14th December 2026 using AMD Ryzen 7 7700X CPU, Docker Desktop on Windows with Python 3.11 and CouchDB 3.5.0. This report cannot be used to estimate performance on other hardware or with multiple simultaneous requests.
+
 ## Accuracy and failure tests
 
 - **Clean start.** The new environment successfully loaded all twelve files of the stations bundle. There were still 438,877 docs in the database after restarting CouchDB. All four requests were successfully performed in both preview and all output modes. All fourteen Python tests were successfully passed inside the Python container.
 
-- **Source comparison.** Another test parsed CSV files manually. There were 420,768 observations per hour, 17,532 station days and 576 station months included. There were no data losses or discrepancies. Leap day was considered as well. Sums and means could not differ more than 0.000001. All four example requests returned all required records in right sequence.
-- **Two interruptions.** The other database contained 420,480 observations per hour until 27 of February of 2017. Test stopped the transfer on the last 144th writing. On retry test stopped after 288 hours and 12 daily records. In both cases monthly and daily queries declined the request because of incomplete period. The final retry passed all full CSV checks. Test uses programmatically setted stops in the loader. This test does not model failure of disk drive.
-- **Replay.** Second full transfer did not change the couchdb update sequence. There were 438,877 docs before and after the import and one publication record.
+- **Source comparison.** Another Python test read the original CSV files directly. It checked a total of 420,768 hourly observations, 17,532 daily summaries and 576 monthly summaries. There were no data losses or discrepancies. Leap day was considered as well. Sums and means could not differ more than 0.000001. All four example requests returned all required records in the right sequence.
+- **Two interruptions.** The test database contained 420,480 hourly observations through 27 February 2017. The test stopped the transfer after 144 of the last day’s 288 hourly records. On retry, the test stopped after all 288 hourly records and 12 daily summaries had been saved, before the monthly summaries were saved. In both cases the monthly and daily queries rejected the incomplete period. The final retry passed all CSV checks. Both stops were programmed into the test. This test does not model a disk failure.
+- **Replay.** The second full transfer did not change the CouchDB update sequence. There were 438,877 documents before and after the import, including one publication record.
 - **Conflict.** In test database there was an attempt to write different PM10 value to `h:Aotizhongxin:2017-02-28T00` which resulted in failing with an error message and leaving current value untouched.
-- **Lost response.** Unit test simulated situation when part of bulk writing request was successful and reply is dropped. Loader correctly read values, checked for differences and resubmitted only the missing document.
+- **Lost response.** A unit test simulated a partial bulk write followed by a lost reply on retry. The loader resubmitted only the missing document and checked that both documents had been saved.
 
 The [README](README.md) lists the commands for reproducing each check.
-
-
-
-
-
-
-
-
-
-
-
