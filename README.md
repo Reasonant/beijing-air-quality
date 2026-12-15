@@ -1,29 +1,29 @@
 # Beijing air quality in CouchDB
 
-On 19 December 2016, Dongsi station recorded a PM2.5 value of 494 at hour 23. Was that one unusual hour, part of a longer episode or a pattern across Beijing? This small batch project lets an analyst look up the hour, a planner compare stations and a manager examine four years of monthly summaries.
+The reading on 19 December 2016 at Dongsi station was 494 for PM2.5 at hour 23. Is this just a rare hour, part of an episode or a recurring phenomenon in Beijing? Small batch analytics allows an analyst to check the hour, planner to compare stations, and a manager to study four years of monthly reports.
 
-Imagine it is the morning of 1 March 2017. The city has just received the readings for 28 February. The loader uses the original dates from the [UCI dataset](https://doi.org/10.24432/C5RK5G) to simulate that delivery. The time zone is unspecified. The twelve locations are monitoring sites. Each reading describes a site, so the results cannot establish exposure across an entire district.
+Let us assume that it is 1 March 2017. The city has received the readings on 28 February 2017. The data is loaded using the original dates from the UCI  database. Time zone is not defined. The twelve data points are monitoring stations. Each reading refers to a specific station and therefore the output does not prove any exposure in a district.
 
 ## Run it
 
-Install Docker with Compose and start Docker Desktop if you use it. Open a terminal in this folder. Create a plain text file named `.env` with one line, replacing the example with your own local password. Use letters and numbers so the shell will not interpret special characters.
+Docker with Compose should be installed on your system. In case you use Docker Desktop, start it. Open a terminal in this directory. Create a simple text file called .env containing one line, where the example is replaced with your local password.
 
 ```text
 COUCHDB_PASSWORD=replaceWithYourOwnPassword
 ```
 
-Keep this file private. Git and the image build exclude it. Start the project and watch the progress.
+This file should be kept confidential. Git ignores this file as well as the image build process does. Run the project and observe its execution.
 
 ```sh
 docker compose up --build -d
 docker compose logs -f app
 ```
 
-The Python container sets up the database, loads the data and exits after printing `Verified through 2017-02-28`. The database stays running. If needed, use Ctrl+C to leave the log display. The first run takes several minutes. Only Docker needs to be installed on the host.
+This will create the database, import the data and exit with Verified through 2017-02-28 printed in the container. The database will be running. If needed, press Ctrl+C to exit the log output. This process can take a few minutes on the first attempt. Docker is the only software that needs to be installed on the host system.
 
 ## Ask four questions
 
-Run each command from the same directory. The examples display the first three records at most. Add `--all` after the request name to see every row. Each row includes both pollutants.
+Execute all commands from the same directory. The samples show only the first three records. Append `--all` after the name of the request to display all rows. Every row contains information about both pollutants.
 
 | Who uses the data and when? | Command | Result |
 | --- | --- | --- |
@@ -32,30 +32,30 @@ Run each command from the same directory. The examples display the first three r
 | At a weekly review, a planner checks whether the same dates show peaks at several locations. | `docker compose run --rm app python query.py daily` | 90 days × 12 sites = 1,080 rows from 1 December 2016 to 28 February 2017. |
 | At month-end, a manager compares the same month across years to identify seasonal patterns. | `docker compose run --rm app python query.py monthly` | 48 months × 12 sites = 576 rows from March 2013 through February 2017. |
 
-A future dashboard could draw charts from these results. The example commands demonstrate the reads a dashboard would need. A daily batch is suitable for reviewing past conditions. Live public warnings would require a faster data feed.
+Future dashboards might plot the graphs from these results. The above examples show what a dashboard will have to read. A daily batch will be appropriate for analyzing past situations. Real-time public alerts will require more frequent data flow.
 
 ## How the project works
 
-1. **Read** — [data.py](data.py) reads 24 hours for each station per day. It checks station names and dates and rejects missing or repeated hours. It preserves missing measurements as JSON `null`.
-2. **Store** — [setup.py](setup.py) connects to CouchDB. [load.py](load.py) writes groups of up to 1,000 documents, checks each response and reads back the values. The first load processes the historical data month by month. It delivers the last day separately to simulate a new batch.
-3. **Summarize** — For each station, the loader saves daily and monthly sums, valid counts and means for PM2.5 and PM10. Each summary includes the expected number of hours. The loader closes a month only when the last day arrives.
-4. **Read back** — [query.py](query.py) checks the last verified date before looking up an ID or a range of IDs.
+1. **Read** — [data.py](data.py) reads 24 hours of data for each station for each day. It verifies stations names and dates and discards those with missing or duplicate hours. It retains missing values as JSON `null`.
+2. **Store** — [setup.py](setup.py) connects to CouchDB. [load.py](load.py) uploads sets of up to 1,000 documents, validates responses and then reads back the data. The first load loads the historic data on a monthly basis. The last day of each month is uploaded separately to create the effect of the new batch.
+3. **Summarize** — for each station, the loader uploads daily and monthly summaries of number of valid values, sums and means for PM2.5 and PM10. Each summary also contains the number of expected hours. The loader closes the month only when the last day is loaded.
+4. **Read back** — [query.py](query.py) gets the last validated date before getting an ID or set of IDs.
 
 ### Why do the IDs have different orders?
 
-CouchDB already keeps document IDs in order. With `h:Dongsi:2016-12-19T23`, one station's hours sit together. With `d:2016-12-19:Dongsi`, all stations on that date sit together. The same applies to `m:2016-12:Dongsi` for a month. A 90-day comparison reads 1,080 summaries instead of fetching 25,920 hourly records and repeating the calculation.
+Document IDs are already sorted in CouchDB. Having ID format `h:Dongsi:2016-12-19T23` puts together hourly readings of one station; using ID format `d:2016-12-19:Dongsi` brings all readings of all stations on one date. It goes similarly for `m:2016-12:Dongsi` by one month. Calculation of summaries between 3 months now means calculating 1080 instead of pulling 25920 records.
 
-### Why count valid readings?
+### Why calculate valid readings?
 
-Dingling has 24 rows on 12 October 2016. None contains a PM2.5 reading, so the daily PM2.5 mean is null. Thirteen contain PM10 readings, giving a mean of 83.77. A zero would falsely suggest clean air.
+In Dingling on 12 October 2016 there are 24 hourly readings. There is not a single reading with PM2.5 value; this way daily PM2.5 average is null. There are thirteen readings with PM10 value with an average of **83.77**. Otherwise, having average of zero will say that air is totally fine.
 
-For October, Dingling has 619 valid PM2.5 readings out of 744 expected. Dividing their total by 619 gives **76.43**. Giving each day equal weight would give **81.21** because some days have fewer valid readings. Monthly summaries therefore add daily sums and divide by the combined valid count. Only the displayed examples are rounded.
+In month of October, Dingling had 619 PM2.5 values out of 744. Sum of all these values divided by 619 is **76.43**. Every day counting the same does not make sense, since some days had less readings. This is why monthly summaries use daily sum values divided by sum of all valid readings.
 
 ## What happens if a load stops?
 
-Run `docker compose run --rm app python load.py` again after the previous writer has stopped. Keep one loader running at a time. The same station and hour always produce the same ID. The loader skips identical records, fills gaps and stops if an existing value differs. A changed source needs investigation. The loader never silently replaces it.
+Repeat the `docker compose run --rm app python load.py` command after the previous user has stopped. Make sure only one loader is active at once. A particular station and a particular hour always generate the same ID. The loader ignores duplicates, fills in any missing information and stops when there is already a value that has been altered. This indicates that the source has to be investigated. The loader never changes this value without raising any errors.
 
-CouchDB can save part of a batch. If a bulk write times out, the loader checks stored values before trying again, up to three retries. It updates a separate `published` record only after checking all required observations and summaries. If that final update loses its connection, rerun the loader. It checks which date was saved before deciding whether to update the record again. The supplied queries refuse a request covering an unfinished date. Someone reading the database directly could bypass that check.
+The CouchDB can retain a partial batch. In case of timeout during bulk write, the loader verifies whether the values have been stored and tries again for a maximum of three attempts. Only then it creates a different `published` record after it has verified all necessary observations and summaries. If there is a disconnection during this final update, repeat the loader operation. It determines which date has been stored and only updates the record if this is the case. The provided queries will not accept any requests for an unfinished date.
 
 ## Verify the results
 
@@ -70,9 +70,9 @@ Use `docker compose down` to stop the project. Named volumes preserve the databa
 
 ## Limits and a possible next step
 
-This prototype uses one local CouchDB node. Its volume survives a container restart, but losing the disk would require a backup or a reload. Future sensors can add numeric measurements without changing existing documents. New kinds of text measurements or summary rules would need explicit parsing and tests.
+The prototype employs only one CouchDB instance running locally. The persistence of its data through a container restart remains assured, but in case of loss of the disk, either a backup or a reinitialization will be required. Future sensor types may introduce numeric values while leaving the current format intact. Any new text values or measurement summarizing rules will have to be defined explicitly.
 
-For a larger deployment, create a CouchDB cluster on separate machines, choose the number of shards and replicas, and replicate the database into it. Pause writes for the final synchronization. Repeat the value checks and query timings before redirecting readers. Test node failure and restore from backup separately. Local timings say little about concurrent users or network delays.
+To set up a more extensive system, set up a CouchDB cluster consisting of multiple servers, select the shard and replica count, and replicate the database there. Stop writing operations for the final synchronization. Do all of the testing related to checking of values and measuring of queries before routing the readers to the new location. Test node failure and recovery from backup separately.
 
 ## Sources
 
